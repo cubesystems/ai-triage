@@ -37,25 +37,30 @@ printed only for the default model.
 
 ## CI
 
-Download a pinned release, check its hash, and run the triage only when the scanner fails
-(GitLab CI shown; use `arm64` on arm runners):
+Download a pinned release, check it against a hash kept in your own repository, and run the
+triage only when the scanner fails (GitLab CI shown):
 
 ```yaml
 frontend audit:
   image: node:24-alpine
   variables:
-    AI_TRIAGE: https://github.com/cubesystems/ai-triage/releases/download/v0.1.0/ai-triage-linux-amd64
+    AI_TRIAGE_URL: https://github.com/cubesystems/ai-triage/releases/download/v0.1.0/ai-triage-linux-amd64
+    AI_TRIAGE_SHA256: 265a201e73b31f66fca57c64c45e55b6abd3a816c28c5a827c5bc7571d13c3a6
   before_script:
-    - wget -q "$AI_TRIAGE"
-    - wget -q "$AI_TRIAGE.sha256"
-    - sha256sum -c ai-triage-linux-amd64.sha256
-    - chmod +x ai-triage-linux-amd64 && mv ai-triage-linux-amd64 /usr/local/bin/ai-triage
+    - wget -q -O /usr/local/bin/ai-triage "$AI_TRIAGE_URL"
+    - echo "$AI_TRIAGE_SHA256  /usr/local/bin/ai-triage" | sha256sum -c -
+    - chmod +x /usr/local/bin/ai-triage
   script:
     - cd frontend
     - npx --yes audit-ci@7.1.0 --config audit-ci.jsonc > audit.txt 2>&1 || ai-triage audit.txt
 ```
 
-The binaries are static, so the same lines work in any Linux image.
+The pinned hash makes the job fail if the release file ever changes. Take it from the
+release's `.sha256` file once, and update the URL and hash together. On arm runners use
+`ai-triage-linux-arm64` and its hash.
+
+The binaries are static, so the same lines work in any Linux image. Alpine images have `wget`
+but not `curl`; elsewhere `curl -fsSL -o` works the same.
 
 ## Release
 
