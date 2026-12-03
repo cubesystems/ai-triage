@@ -1,0 +1,67 @@
+use ai_triage::prompt::DEFAULT_MODEL;
+use ai_triage::verdict::{Usage, Verdict};
+use serde_json::json;
+
+fn answer(findings: serde_json::Value) -> serde_json::Value {
+    json!({
+        "content": [
+            { "type": "thinking", "thinking": "" },
+            { "type": "text", "text": json!({ "findings": findings }).to_string() },
+        ],
+    })
+}
+
+#[test]
+fn parses_the_text_block_and_passes_when_nothing_is_exposed() {
+    let message = answer(json!([
+        { "advisory": "GHSA-1", "package": "tar", "exposed": false, "reason": "build only" },
+    ]));
+    let verdict = Verdict::from_message(&message).unwrap();
+    assert!(!verdict.exposed());
+    assert_eq!(
+        verdict.lines(),
+        vec!["not exposed: GHSA-1 (tar) - build only"]
+    );
+}
+
+#[test]
+fn fails_when_any_finding_is_exposed() {
+    let message = answer(json!([
+        { "advisory": "GHSA-1", "package": "tar", "exposed": false, "reason": "build only" },
+        { "advisory": "GHSA-2", "package": "lodash", "exposed": true, "reason": "bundled" },
+    ]));
+    assert!(Verdict::from_message(&message).unwrap().exposed());
+}
+
+#[test]
+fn an_empty_verdict_counts_as_exposed() {
+    assert!(Verdict::from_message(&answer(json!([]))).unwrap().exposed());
+}
+
+#[test]
+fn a_message_without_text_is_an_error() {
+    assert!(Verdict::from_message(&json!({ "content": [] })).is_err());
+}
+
+#[test]
+fn usage_sums_requests_and_prices_them() {
+    let mut usage = Usage::default();
+    usage.add(&json!({ "usage": { "input_tokens": 600_000, "output_tokens": 100_000 } }));
+    usage.add(&json!({ "usage": { "input_tokens": 400_000, "output_tokens": 0 } }));
+    assert_eq!(usage.requests, 2);
+    assert!((usage.cost() - 0.15).abs() < 1e-9);
+    assert_eq!(
+        usage.summary(DEFAULT_MODEL),
+        "Triage used 1000000 input and 100000 output tokens in 2 requests, about $0.1500."
+    );
+}
+
+#[test]
+fn usage_of_another_model_names_it_without_a_price() {
+    let mut usage = Usage::default();
+    usage.add(&json!({ "usage": { "input_tokens": 10, "output_tokens": 5 } }));
+    assert_eq!(
+        usage.summary("claude-sonnet-5-5"),
+        "Triage used 10 input and 5 output tokens in 1 requests with claude-sonnet-5-5."
+    );
+}

@@ -1,0 +1,19 @@
+[package]
+name = "ai-triage"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+regex = "1.13.2"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+ureq = { version = "3.5.2", default-features = false, features = ["rustls", "json"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+opt-level = "z"
