@@ -14,7 +14,10 @@ Use the tools to read the project: what ships (Dockerfile, build config, manifes
 Code that runs only during install, build, tests or local development and never ships is not exposed.
 Findings without a known vulnerability (yanked, unmaintained or deprecated packages, informational warnings) are not exposed.
 If the evidence does not rule exposure out, mark the advisory exposed.
-Give each reason in one or two sentences naming the dependency path and why it does or does not ship.";
+Give each reason in one or two sentences naming the dependency path and why it does or does not ship.
+List every other cause the scanner reports for failing that is not an advisory (a pending reboot, an unreachable host, a policy or configuration error) under failures.
+Such a failure is exposed when it leaves production running code with a known vulnerability or keeps the scan from checking everything; otherwise it is not exposed.
+Give each failure reason in one or two sentences naming what is affected and why it does or does not matter in production.";
 
 pub fn first_message(report: &str) -> Value {
     json!({
@@ -41,8 +44,21 @@ pub fn verdict_schema() -> Value {
                     "additionalProperties": false,
                 },
             },
+            "failures": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "failure": { "type": "string" },
+                        "exposed": { "type": "boolean" },
+                        "reason": { "type": "string" },
+                    },
+                    "required": ["failure", "exposed", "reason"],
+                    "additionalProperties": false,
+                },
+            },
         },
-        "required": ["findings"],
+        "required": ["findings", "failures"],
         "additionalProperties": false,
     })
 }

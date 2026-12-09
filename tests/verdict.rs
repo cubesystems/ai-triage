@@ -3,10 +3,18 @@ use ai_triage::verdict::{Usage, Verdict};
 use serde_json::json;
 
 fn answer(findings: serde_json::Value) -> serde_json::Value {
+    answer_with_failures(findings, json!([]))
+}
+
+fn answer_with_failures(
+    findings: serde_json::Value,
+    failures: serde_json::Value,
+) -> serde_json::Value {
+    let verdict = json!({ "findings": findings, "failures": failures });
     json!({
         "content": [
             { "type": "thinking", "thinking": "" },
-            { "type": "text", "text": json!({ "findings": findings }).to_string() },
+            { "type": "text", "text": verdict.to_string() },
         ],
     })
 }
@@ -34,8 +42,41 @@ fn fails_when_any_finding_is_exposed() {
 }
 
 #[test]
-fn an_empty_verdict_counts_as_exposed() {
-    assert!(Verdict::from_message(&answer(json!([]))).unwrap().exposed());
+fn an_empty_verdict_counts_as_exposed_and_says_so() {
+    let verdict = Verdict::from_message(&answer(json!([]))).unwrap();
+    assert!(verdict.exposed());
+    assert_eq!(
+        verdict.lines(),
+        vec![
+            "EXPOSED: the scan failed, but the triage found no failing finding or other failure cause"
+        ]
+    );
+}
+
+#[test]
+fn an_exposed_failure_fails_and_is_listed_after_the_findings() {
+    let message = answer_with_failures(
+        json!([{ "advisory": "GHSA-1", "package": "tar", "exposed": false, "reason": "build only" }]),
+        json!([{ "failure": "reboot required (libc6)", "exposed": true, "reason": "old libc loaded" }]),
+    );
+    let verdict = Verdict::from_message(&message).unwrap();
+    assert!(verdict.exposed());
+    assert_eq!(
+        verdict.lines(),
+        vec![
+            "not exposed: GHSA-1 (tar) - build only",
+            "EXPOSED: reboot required (libc6) - old libc loaded",
+        ]
+    );
+}
+
+#[test]
+fn failures_that_are_not_exposed_pass() {
+    let message = answer_with_failures(
+        json!([]),
+        json!([{ "failure": "stale cache", "exposed": false, "reason": "informational" }]),
+    );
+    assert!(!Verdict::from_message(&message).unwrap().exposed());
 }
 
 #[test]

@@ -5,16 +5,27 @@ use crate::Result;
 use crate::prompt::{DEFAULT_MODEL, INPUT_PRICE, OUTPUT_PRICE};
 
 const TOKENS_PER_PRICE_UNIT: f64 = 1_000_000.0;
+const NOTHING_JUDGED: &str =
+    "EXPOSED: the scan failed, but the triage found no failing finding or other failure cause";
 
 #[derive(Deserialize)]
 pub struct Verdict {
     pub findings: Vec<Finding>,
+    pub failures: Vec<Failure>,
 }
 
 #[derive(Deserialize)]
 pub struct Finding {
     pub advisory: String,
     pub package: String,
+    pub exposed: bool,
+    pub reason: String,
+}
+
+/// A cause of the failed scan that is not an advisory, such as a pending reboot.
+#[derive(Deserialize)]
+pub struct Failure {
+    pub failure: String,
     pub exposed: bool,
     pub reason: String,
 }
@@ -29,27 +40,44 @@ impl Verdict {
         Ok(serde_json::from_str(text)?)
     }
 
+    fn is_empty(&self) -> bool {
+        self.findings.is_empty() && self.failures.is_empty()
+    }
+
     /// An empty verdict counts as exposed: the scan failed, so something must be judged.
     pub fn exposed(&self) -> bool {
-        self.findings.is_empty() || self.findings.iter().any(|finding| finding.exposed)
+        self.is_empty()
+            || self.findings.iter().any(|finding| finding.exposed)
+            || self.failures.iter().any(|failure| failure.exposed)
     }
 
     pub fn lines(&self) -> Vec<String> {
-        self.findings
-            .iter()
-            .map(|finding| {
-                let label = if finding.exposed {
-                    "EXPOSED"
-                } else {
-                    "not exposed"
-                };
-                format!(
-                    "{label}: {} ({}) - {}",
-                    finding.advisory, finding.package, finding.reason
-                )
-            })
-            .collect()
+        if self.is_empty() {
+            return vec![NOTHING_JUDGED.to_string()];
+        }
+        let findings = self.findings.iter().map(|finding| {
+            format!(
+                "{}: {} ({}) - {}",
+                label(finding.exposed),
+                finding.advisory,
+                finding.package,
+                finding.reason
+            )
+        });
+        let failures = self.failures.iter().map(|failure| {
+            format!(
+                "{}: {} - {}",
+                label(failure.exposed),
+                failure.failure,
+                failure.reason
+            )
+        });
+        findings.chain(failures).collect()
     }
+}
+
+fn label(exposed: bool) -> &'static str {
+    if exposed { "EXPOSED" } else { "not exposed" }
 }
 
 #[derive(Default)]

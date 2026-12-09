@@ -21,7 +21,9 @@ ai-triage <scanner output>
 
 Run it from the scanned project directory; the tools can read nothing outside it. It prints
 the token use, its estimated cost and one verdict per finding, then exits 0 when no finding
-is exposed and 1 otherwise. A missing key, an API error, an unparseable answer or 30 tool
+is exposed and 1 otherwise. Causes of the failure that are not advisories, such as a pending
+reboot, get a verdict line too: exposed when production still runs vulnerable code or the scan
+could not check everything. A verdict that names nothing counts as exposed and says so. A missing key, an API error, an unparseable answer or 30 tool
 rounds without a verdict also exit 1.
 
 Findings without a known vulnerability (yanked, unmaintained, deprecated) are not exposed.
