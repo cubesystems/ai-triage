@@ -4,12 +4,12 @@ use std::process::ExitCode;
 
 use ai_triage::Result;
 use ai_triage::api::Client;
-use ai_triage::prompt::{DEFAULT_MODEL, MODEL_VARIABLE};
+use ai_triage::args::Args;
+use ai_triage::prompt::{DEFAULT_MODEL, MODEL_VARIABLE, instructions, system};
 use ai_triage::tools::Project;
 use ai_triage::triage::triage;
 use ai_triage::verdict::Verdict;
 
-const USAGE: &str = "Usage: ai-triage <scanner output>, run from the scanned project directory";
 const END_TURN: &str = "end_turn";
 
 fn main() -> ExitCode {
@@ -24,13 +24,21 @@ fn main() -> ExitCode {
 
 /// Succeeds only when Claude judges every failing finding unreachable in production.
 fn run() -> Result<ExitCode> {
-    let report_path = env::args().nth(1).ok_or(USAGE)?;
-    let report = fs::read_to_string(report_path)?;
+    let args = Args::parse(env::args().skip(1))?;
+    let report = fs::read_to_string(&args.report)?;
     let client = Client::from_env()?;
-    let project = Project::new(&env::current_dir()?)?;
+    let project_dir = env::current_dir()?;
+    let project = Project::new(&project_dir)?;
     let model = env::var(MODEL_VARIABLE).unwrap_or_else(|_| DEFAULT_MODEL.to_string());
+    let notes = instructions(args.instructions.as_deref(), &project_dir)?;
 
-    let outcome = triage(&client, &project, &model, &report)?;
+    let outcome = triage(
+        &client,
+        &project,
+        &model,
+        &system(notes.as_deref()),
+        &report,
+    )?;
     println!("{}", outcome.usage.summary(&model));
     if outcome.message["stop_reason"] != END_TURN {
         eprintln!(

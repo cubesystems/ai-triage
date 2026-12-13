@@ -16,7 +16,7 @@ Decides whether a failed dependency or image vulnerability scan is a real exposu
 judges each failing finding: can an attacker reach its vulnerable code in production?
 
 ```sh
-ai-triage <scanner output>
+ai-triage [--instructions <file>] <scanner output>
 ```
 
 Run it from the scanned project directory; the tools can read nothing outside it. It prints
@@ -29,6 +29,13 @@ rounds without a verdict also exit 1.
 Findings without a known vulnerability (yanked, unmaintained, deprecated) are not exposed.
 Code that only runs during install, build, tests or local development is not exposed. A
 finding whose exposure the project files cannot rule out is exposed.
+
+## Project notes
+
+`.ai-triage.md` in the scanned directory, when present, is added to the prompt: facts that are
+hard to find in the files, such as which binaries ship or which protocol options the app
+allows. Claude checks them against the files. `--instructions <file>` reads another file
+instead.
 
 ## Environment
 

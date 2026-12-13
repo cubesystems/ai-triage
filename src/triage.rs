@@ -2,7 +2,7 @@ use serde_json::{Value, json};
 
 use crate::Result;
 use crate::api::Client;
-use crate::prompt::{MAX_TOKENS, SYSTEM, first_message, verdict_schema};
+use crate::prompt::{MAX_TOKENS, first_message, verdict_schema};
 use crate::tools::{Project, definitions};
 use crate::verdict::Usage;
 
@@ -16,7 +16,13 @@ pub struct Outcome {
 }
 
 /// Lets Claude read the project through the tools until it answers without a tool call.
-pub fn triage(client: &Client, project: &Project, model: &str, report: &str) -> Result<Outcome> {
+pub fn triage(
+    client: &Client,
+    project: &Project,
+    model: &str,
+    system: &str,
+    report: &str,
+) -> Result<Outcome> {
     let tools = definitions();
     let output_config = json!({ "format": { "type": "json_schema", "schema": verdict_schema() } });
     let mut messages = vec![first_message(report)];
@@ -26,7 +32,7 @@ pub fn triage(client: &Client, project: &Project, model: &str, report: &str) -> 
         message = client.create_message(&json!({
             "model": model,
             "max_tokens": MAX_TOKENS,
-            "system": SYSTEM,
+            "system": system,
             "tools": tools,
             "output_config": output_config,
             "messages": messages,
