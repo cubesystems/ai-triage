@@ -53,8 +53,8 @@ triage only when the scanner fails (GitLab CI shown):
 frontend audit:
   image: node:24-alpine
   variables:
-    AI_TRIAGE_URL: https://github.com/cubesystems/ai-triage/releases/download/v0.2.0/ai-triage-linux-amd64
-    AI_TRIAGE_SHA256: cb93e7b017b0e723f90855bb96d9d95f12147715882b674fafd3290a1cf8b118
+    AI_TRIAGE_URL: https://github.com/cubesystems/ai-triage/releases/download/v0.3.0/ai-triage-linux-amd64
+    AI_TRIAGE_SHA256: ff8dfdc0f63b1fe12f95ecb5c46eb81fba80a4ba2ab61dbb124a0005da553197
   before_script:
     - wget -q -O /usr/local/bin/ai-triage "$AI_TRIAGE_URL"
     - echo "$AI_TRIAGE_SHA256  /usr/local/bin/ai-triage" | sha256sum -c -
