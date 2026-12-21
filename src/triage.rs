@@ -8,6 +8,8 @@ use crate::verdict::Usage;
 
 pub const MAX_ITERATIONS: usize = 30;
 const TOOL_USE: &str = "tool_use";
+/// The API stopped its own web_fetch loop; sending the answer back resumes it.
+const PAUSE_TURN: &str = "pause_turn";
 
 pub struct Outcome {
     /// The last response; its stop reason is `tool_use` when the round limit ran out.
@@ -28,21 +30,33 @@ pub fn triage(
     let mut messages = vec![first_message(report)];
     let mut usage = Usage::default();
     let mut message = Value::Null;
+    // web_fetch filters pages in a code container, which a resumed turn must reuse.
+    let mut container = Value::Null;
     for _ in 0..MAX_ITERATIONS {
-        message = client.create_message(&json!({
+        let mut body = json!({
             "model": model,
             "max_tokens": MAX_TOKENS,
             "system": system,
             "tools": tools,
             "output_config": output_config,
             "messages": messages,
-        }))?;
+        });
+        if !container.is_null() {
+            body["container"] = container.clone();
+        }
+        message = client.create_message(&body)?;
         usage.add(&message);
-        if message["stop_reason"] != TOOL_USE {
+        if message["container"]["id"].is_string() {
+            container = message["container"]["id"].clone();
+        }
+        let stop_reason = &message["stop_reason"];
+        if stop_reason != TOOL_USE && stop_reason != PAUSE_TURN {
             break;
         }
         messages.push(json!({ "role": "assistant", "content": message["content"] }));
-        messages.push(json!({ "role": "user", "content": tool_results(project, &message) }));
+        if stop_reason == TOOL_USE {
+            messages.push(json!({ "role": "user", "content": tool_results(project, &message) }));
+        }
     }
     Ok(Outcome { message, usage })
 }

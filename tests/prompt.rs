@@ -1,6 +1,8 @@
 use std::fs;
 
-use ai_triage::prompt::{INSTRUCTIONS_FILE, SYSTEM, instructions, system};
+use ai_triage::prompt::{
+    INSTRUCTIONS_FILE, SYSTEM, advisory_urls, first_message, instructions, system,
+};
 use tempfile::TempDir;
 
 #[test]
@@ -49,4 +51,35 @@ fn appends_the_notes_to_the_system_prompt() {
 
     assert!(prompt.starts_with(SYSTEM));
     assert!(prompt.contains("<project-notes>\nOnly the API ships.\n</project-notes>"));
+}
+
+#[test]
+fn lists_an_osv_record_for_each_advisory_id_once() {
+    let report = "busybox CVE-2026-38754 High\nssl_client CVE-2026-38754 High\n\
+        | URL | https://github.com/guzzle/guzzle/security/advisories/GHSA-jxpx-53gf-mvvw |\n\
+        | Advisory ID | PKSA-m2sm-vwsc-j9wy |";
+
+    assert_eq!(
+        advisory_urls(report),
+        vec![
+            "https://api.osv.dev/v1/vulns/CVE-2026-38754",
+            "https://api.osv.dev/v1/vulns/GHSA-jxpx-53gf-mvvw",
+        ]
+    );
+}
+
+#[test]
+fn puts_the_advisory_urls_after_the_scanner_output() {
+    let message = first_message("lodash GHSA-p6mc-m468-83gw");
+
+    assert_eq!(message["role"], "user");
+    assert_eq!(
+        message["content"],
+        "<scanner-output>\nlodash GHSA-p6mc-m468-83gw\n</scanner-output>\n\
+         Advisory records:\nhttps://api.osv.dev/v1/vulns/GHSA-p6mc-m468-83gw"
+    );
+    assert_eq!(
+        first_message("pending reboot")["content"],
+        "<scanner-output>\npending reboot\n</scanner-output>"
+    );
 }

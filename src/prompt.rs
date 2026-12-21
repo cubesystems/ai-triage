@@ -2,6 +2,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
+use regex::Regex;
 use serde_json::{Value, json};
 
 use crate::Result;
@@ -14,10 +15,16 @@ pub const INPUT_PRICE: f64 = 0.1;
 pub const OUTPUT_PRICE: f64 = 0.5;
 /// Project notes read from the scanned directory when no other file is given.
 pub const INSTRUCTIONS_FILE: &str = ".ai-triage.md";
+/// CVE and GitHub advisory IDs, which OSV serves records for.
+const ADVISORY_ID: &str = r"\b(CVE-\d{4}-\d{4,}|GHSA(?:-[0-9a-z]{4}){3})\b";
+const OSV_RECORD: &str = "https://api.osv.dev/v1/vulns/";
 
 pub const SYSTEM: &str = "You triage a failed dependency or image vulnerability scan of the project in the current directory.
 The scanner output lists what it found. Only the findings the scanner reports as failing count; allowlisted or ignored ones are already accepted, ignore them.
 For each failing advisory, decide whether an attacker can reach its vulnerable code in production for this app.
+Before judging an advisory, learn what it affects: the vulnerable function, component or command, and the conditions an attack needs. Never judge from its title alone.
+Read that from the scanner's machine-readable report in the project directory when there is one (such as grype-report.json); search it for the advisory ID, as it can be too large to read whole.
+Otherwise fetch the advisory record with web_fetch from the advisory URLs after the scanner output or in it. If no advisory text can be found, say so in the reason.
 Use the tools to read the project: what ships (Dockerfile, build config, manifests) and whether shipped code uses the vulnerable package or function. Comments in the scanner config record earlier decisions.
 Follow the vulnerable package from where it is configured to where shipped code uses it before deciding.
 Code that runs only during install, build, tests or local development and never ships is not exposed.
@@ -50,11 +57,28 @@ pub fn system(instructions: Option<&str>) -> String {
     }
 }
 
+/// OSV record URLs for the advisory IDs in the report, first appearance first.
+pub fn advisory_urls(report: &str) -> Vec<String> {
+    let expression = Regex::new(ADVISORY_ID).expect("valid advisory ID pattern");
+    let mut urls: Vec<String> = Vec::new();
+    for found in expression.find_iter(report) {
+        let url = format!("{OSV_RECORD}{}", found.as_str());
+        if !urls.contains(&url) {
+            urls.push(url);
+        }
+    }
+    urls
+}
+
+/// The advisory URLs go in the user message: web_fetch opens only URLs the conversation holds.
 pub fn first_message(report: &str) -> Value {
-    json!({
-        "role": "user",
-        "content": format!("<scanner-output>\n{report}\n</scanner-output>"),
-    })
+    let mut content = format!("<scanner-output>\n{report}\n</scanner-output>");
+    let urls = advisory_urls(report);
+    if !urls.is_empty() {
+        content.push_str("\nAdvisory records:\n");
+        content.push_str(&urls.join("\n"));
+    }
+    json!({ "role": "user", "content": content })
 }
 
 pub fn verdict_schema() -> Value {

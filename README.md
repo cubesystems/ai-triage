@@ -15,6 +15,14 @@ Decides whether a failed dependency or image vulnerability scan is a real exposu
 (Haiku 5.5 by default) reads the scanner output, looks through the project with read-only tools, and
 judges each failing finding: can an attacker reach its vulnerable code in production?
 
+Each finding is judged from its advisory text, not its title. Claude reads it from the scanner's
+machine-readable report when one is in the project directory (such as `grype-report.json`), and
+otherwise fetches the advisory record through the API's web fetch tool. The tool opens only URLs
+already in the conversation: the OSV records ai-triage lists for the CVE and GHSA IDs in the
+scanner output, links in the output, the project files or fetched pages. It fetches only from
+`osv.dev`, `github.com` and `nvd.nist.gov`, at most 20 pages per run.
+The fetching runs on Anthropic's side, so the CI job needs no extra network access.
+
 ```sh
 ai-triage [--instructions <file>] <scanner output>
 ```

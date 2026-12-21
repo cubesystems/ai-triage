@@ -106,3 +106,21 @@ fn usage_of_another_model_names_it_without_a_price() {
         "Triage used 10 input and 5 output tokens in 1 requests with claude-sonnet-5-5."
     );
 }
+
+#[test]
+fn reads_the_last_text_block_after_a_web_fetch() {
+    let verdict = json!({
+        "findings": [{ "advisory": "GHSA-1", "package": "tar", "exposed": false, "reason": "build only" }],
+        "failures": [],
+    });
+    let message = json!({
+        "content": [
+            { "type": "text", "text": "Fetching the advisory." },
+            { "type": "server_tool_use", "id": "s", "name": "web_fetch", "input": { "url": "https://api.osv.dev/v1/vulns/GHSA-1" } },
+            { "type": "web_fetch_tool_result", "tool_use_id": "s", "content": {} },
+            { "type": "text", "text": verdict.to_string() },
+        ],
+    });
+
+    assert!(!Verdict::from_message(&message).unwrap().exposed());
+}

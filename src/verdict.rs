@@ -31,9 +31,11 @@ pub struct Failure {
 }
 
 impl Verdict {
+    /// Reads the last text block; text written before a web fetch comes earlier.
     pub fn from_message(message: &Value) -> Result<Self> {
         let blocks = message["content"].as_array().into_iter().flatten();
         let text = blocks
+            .rev()
             .filter(|block| block["type"] == "text")
             .find_map(|block| block["text"].as_str())
             .ok_or("the answer has no text block")?;

@@ -1,6 +1,9 @@
 use std::fs;
 
-use ai_triage::tools::{LIST_DIRECTORY, MAX_TOOL_OUTPUT, Project, READ_FILE, SEARCH, limited};
+use ai_triage::tools::{
+    ADVISORY_DOMAINS, LIST_DIRECTORY, MAX_TOOL_OUTPUT, Project, READ_FILE, SEARCH, WEB_FETCH,
+    definitions, limited,
+};
 use serde_json::json;
 use tempfile::TempDir;
 
@@ -83,4 +86,18 @@ fn limits_long_output_on_a_character_boundary() {
     let output = limited(text);
     assert!(output.ends_with("[truncated]"));
     assert!(output.len() <= MAX_TOOL_OUTPUT + "\n[truncated]".len());
+}
+
+#[test]
+fn web_fetch_is_limited_to_advisory_databases() {
+    let tools = definitions();
+    let web_fetch = tools
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|tool| tool["name"] == WEB_FETCH)
+        .unwrap();
+
+    assert_eq!(web_fetch["allowed_domains"], json!(ADVISORY_DOMAINS));
+    assert!(web_fetch["max_uses"].is_u64());
 }

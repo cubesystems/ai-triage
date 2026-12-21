@@ -12,12 +12,26 @@ pub const SEARCH: &str = "search";
 pub const SKIPPED_DIRECTORIES: [&str; 6] =
     [".git", "node_modules", "target", "dist", ".output", ".nuxt"];
 pub const MAX_TOOL_OUTPUT: usize = 20_000;
+pub const WEB_FETCH: &str = "web_fetch";
+/// Advisory databases web_fetch may read; subdomains are included.
+pub const ADVISORY_DOMAINS: [&str; 3] = ["osv.dev", "github.com", "nvd.nist.gov"];
+/// Fetches allowed in one triage, which the API counts as a single turn.
+pub const MAX_FETCHES: u32 = 20;
+pub const MAX_FETCH_TOKENS: u32 = 10_000;
 const TRUNCATED: &str = "\n[truncated]";
 const PATH_DESCRIPTION: &str = "Path relative to the project directory";
 
+/// The project tools, which run here, and web_fetch, which the API runs.
 pub fn definitions() -> Value {
     let path = json!({ "type": "string", "description": PATH_DESCRIPTION });
     json!([
+        {
+            "type": "web_fetch_20260318",
+            "name": WEB_FETCH,
+            "allowed_domains": ADVISORY_DOMAINS,
+            "max_uses": MAX_FETCHES,
+            "max_content_tokens": MAX_FETCH_TOKENS,
+        },
         {
             "name": LIST_DIRECTORY,
             "description": "List the entries of a project directory.",
