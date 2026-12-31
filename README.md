@@ -15,7 +15,10 @@ Decides whether a failed dependency or image vulnerability scan is a real exposu
 (Haiku 5.5 by default) reads the scanner output, looks through the project with read-only tools, and
 judges each failing finding: can an attacker reach its vulnerable code in production?
 
-Each finding is judged from its advisory text, not its title. Claude reads it from the scanner's
+Reachability comes first: a package that nothing in production runs, loads or links is not
+exposed, whatever its advisory says and even when the advisory cannot be read.
+
+Every other finding is judged from its advisory text, not its title. Claude reads it from the scanner's
 machine-readable report when one is in the project directory (such as `grype-report.json`), and
 otherwise fetches the advisory record through the API's web fetch tool. The tool opens only URLs
 already in the conversation: the OSV records ai-triage lists for the CVE and GHSA IDs in the
@@ -70,6 +73,14 @@ frontend audit:
   script:
     - cd frontend
     - npx --yes audit-ci@7.1.0 --config audit-ci.jsonc > audit.txt 2>&1 || ai-triage audit.txt
+```
+
+When a repository builds several images, name the scanned one in the scanner output, so the
+triage reads the right Dockerfile:
+
+```yaml
+    - echo "The scanned image is the final stage of frontend/Dockerfile." > grype.txt
+    - grype "$IMAGE" --fail-on high --output table --output json=grype-report.json >> grype.txt 2>&1 || ai-triage grype.txt
 ```
 
 The pinned hash makes the job fail if the release file ever changes. Take it from the
